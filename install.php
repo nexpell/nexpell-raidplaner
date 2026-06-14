@@ -1,8 +1,79 @@
 <?php
-// Raidplaner - Install
-// - Defaults (Rollen, Klassen, Settings)
 
-global $_database;
+if (!function_exists('safe_query')) {
+    die('Access denied');
+}
+
+global $plugin;
+
+PluginInstallerHelper::install([
+
+    'modulname'  => 'raidplaner',
+    'name'       => 'Raidplaner',
+    'version'    => (string)($plugin['version'] ?? '0.0.0'),
+    'author'     => 'Fjolnd',
+    'website'    => 'https://www.nexpell.de',
+    'path'       => 'includes/plugins/raidplaner/',
+
+    'admin_file' => 'admin_raidplaner',
+    'index_link' => 'raidplaner',
+    'sidebar'    => 'deactivated',
+
+    'languages' => [
+        'plugin_info_raidplaner' => [
+            'de' => 'Der Raidplaner ist ein vielseitiges Plugin zur Organisation und Verwaltung von Gilden-Raids. Es ermöglicht das Erstellen von Raids mit Bossen, Rollenverteilung und Teilnehmeranmeldung inklusive Charakter- und Klassenverwaltung. Loot-, Anwesenheits- und BiS-Tracking unterstützen die Auswertung und Itemplanung. Über den Adminbereich können Bosse, Templates und Einstellungen komfortabel gepflegt werden. Optional ist eine Discord-Anbindung für automatische Raidankündigungen integriert.',
+            'en' => 'The raid planner is a versatile plugin for organizing and managing guild raids. It allows you to create raids with bosses, assign roles, and handle participant sign-ups, including character and class management. Loot, attendance, and BiS tracking support analysis and item planning. Through the admin area, bosses, templates, and settings can be conveniently maintained. An optional Discord integration enables automatic raid announcements.',
+            'it' => 'The raid planner is a versatile plugin for organizing and managing guild raids. It allows you to create raids with bosses, assign roles, and handle participant sign-ups, including character and class management. Loot, attendance, and BiS tracking support analysis and item planning. Through the admin area, bosses, templates, and settings can be conveniently maintained. An optional Discord integration enables automatic raid announcements.'
+        ]
+    ],
+
+    'permissions' => [
+        'raidplaner'
+    ],
+
+    'widgets' => [
+        [
+            'widget_key'    => 'widget_raidplaner_content',
+            'title'         => 'Raidplaner Widget Content',
+            'description'   => 'Raidplaner content widget.',
+            'allowed_zones' => 'maintop,mainbottom'
+        ],
+        [
+            'widget_key'    => 'widget_raidplaner_sidebar',
+            'title'         => 'Raidplaner Widget Sidebar',
+            'description'   => 'Raidplaner sidebar widget.',
+            'allowed_zones' => 'sidebar'
+        ]
+    ],
+
+    'admin_navigation' => [
+        [
+            'url'   => 'admincenter.php?site=admin_raidplaner',
+            'catID' => 8,
+            'sort'  => 1,
+            'labels' => [
+                'de' => 'Raidplaner',
+                'en' => 'Raid planner',
+                'it' => 'Raid planner'
+            ]
+        ]
+    ],
+
+    'website_navigation' => [
+        [
+            'url'        => 'index.php?site=raidplaner',
+            'mnavID'     => 3,
+            'sort'       => 1,
+            'indropdown' => 1,
+            'labels' => [
+                'de' => 'Raids',
+                'en' => 'Raids',
+                'it' => 'Raids'
+            ]
+        ]
+    ]
+
+]);
 
 /* =============================
  *  TABLES
@@ -212,7 +283,7 @@ safe_query("CREATE TABLE IF NOT EXISTS plugins_raidplaner_attendance (
   event_id INT(11) NOT NULL,
   user_id INT(11) NOT NULL,
   character_id INT(11) NOT NULL,
-  status ENUM('Anwesend','Ersatzbank','Abwesend','Verspaetet') NOT NULL,
+  status ENUM('Anwesend','Ersatzbank','Abwesend','Verspätet') NOT NULL,
   PRIMARY KEY (id)
 ) AUTO_INCREMENT=1
   DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
@@ -232,7 +303,7 @@ BEGIN
     SET NEW.title = NULL;
   ELSE
     IF NEW.title IS NULL OR NEW.title = '' THEN
-      SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Titel ist erforderlich, wenn keine Vorlage gewaehlt ist';
+      SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Titel ist erforderlich, wenn keine Vorlage gewählt ist';
     END IF;
   END IF;
 END");
@@ -243,7 +314,7 @@ BEGIN
     SET NEW.title = NULL;
   ELSE
     IF NEW.title IS NULL OR NEW.title = '' THEN
-      SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Titel ist erforderlich, wenn keine Vorlage gewaehlt ist';
+      SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Titel ist erforderlich, wenn keine Vorlage gewählt ist';
     END IF;
   END IF;
 END");
@@ -254,8 +325,8 @@ safe_query("INSERT IGNORE INTO plugins_raidplaner_roles (id, role_name, icon) VA
 (3, 'Tank', 'bi-shield-fill')");
 
 safe_query("INSERT IGNORE INTO plugins_raidplaner_classes (id, class_name) VALUES
-(1,'Krieger'),(2,'Magier'),(3,'Jaeger'),(4,'Schurke'),(5,'Priester'),(6,'Hexenmeister'),
-(7,'Paladin'),(8,'Druide'),(9,'Schamane'),(10,'Moench'),(11,'Daemonenjaeger'),(12,'Rufer'),(13,'Todesritter')");
+(1,'Krieger'),(2,'Magier'),(3,'Jäger'),(4,'Schurke'),(5,'Priester'),(6,'Hexenmeister'),
+(7,'Paladin'),(8,'Druide'),(9,'Schamane'),(10,'Mönch'),(11,'Dämonenjäger'),(12,'Rufer'),(13,'Todesritter')");
 
 safe_query("INSERT IGNORE INTO plugins_raidplaner_settings (setting_key, setting_value) VALUES
 ('discord_color_hex', '#C691AF'),
@@ -302,118 +373,3 @@ safe_query("INSERT IGNORE INTO plugins_raidplaner_event_setup (event_id, role_id
 
 safe_query("INSERT IGNORE INTO plugins_raidplaner_setup (event_id, role_id, needed_count) VALUES
 (1,1,4),(1,2,10),(1,3,2)");
-
-safe_query("
-    INSERT IGNORE INTO settings_plugins
-        (pluginID, modulname, admin_file, activate, author, website, index_link, hiddenfiles, version, path, status_display, plugin_display, widget_display, delete_display, sidebar)
-    VALUES
-        ('', 'raidplaner', 'admin_raidplaner', 1, 'Fjolnd', 'https://www.nexpell.de', 'raidplaner', '', '1.0.3.3', 'includes/plugins/raidplaner/', 1, 1, 1, 1, 'deactivated')
-");
-
-safe_query("
-    INSERT IGNORE INTO settings_plugins_lang
-        (content_key, language, content, modulname, updated_at)
-    VALUES
-        ('plugin_name_raidplaner', 'de', 'Raidplaner', 'raidplaner', NOW()),
-        ('plugin_name_raidplaner', 'en', 'Raidplaner', 'raidplaner', NOW()),
-        ('plugin_name_raidplaner', 'it', 'Raidplaner', 'raidplaner', NOW()),
-        ('plugin_info_raidplaner', 'de', 'Der Raidplaner ist ein vielseitiges Plugin zur Organisation und Verwaltung von Gilden-Raids. Es ermoeglicht das Erstellen von Raids mit Bossen, Rollenverteilung und Teilnehmeranmeldung inklusive Charakter- und Klassenverwaltung. Loot-, Anwesenheits- und BiS-Tracking unterstuetzen die Auswertung und Itemplanung. Ueber den Adminbereich koennen Bosse, Templates und Einstellungen komfortabel gepflegt werden. Optional ist eine Discord-Anbindung fuer automatische Raidankuendigungen integriert.', 'raidplaner', NOW()),
-        ('plugin_info_raidplaner', 'en', 'The raid planner is a versatile plugin for organizing and managing guild raids. It allows you to create raids with bosses, assign roles, and handle participant sign-ups, including character and class management. Loot, attendance, and BiS tracking support analysis and item planning. Through the admin area, bosses, templates, and settings can be conveniently maintained. An optional Discord integration enables automatic raid announcements.', 'raidplaner', NOW()),
-        ('plugin_info_raidplaner', 'it', 'The raid planner is a versatile plugin for organizing and managing guild raids. It allows you to create raids with bosses, assign roles, and handle participant sign-ups, including character and class management. Loot, attendance, and BiS tracking support analysis and item planning. Through the admin area, bosses, templates, and settings can be conveniently maintained. An optional Discord integration enables automatic raid announcements.', 'raidplaner', NOW())
-    ON DUPLICATE KEY UPDATE
-        content = VALUES(content),
-        modulname = VALUES(modulname),
-        updated_at = VALUES(updated_at)
-");
-
-safe_query("
-    INSERT IGNORE INTO settings_plugins_installed
-        (name, modulname, description, version, author, url, folder, installed_date)
-    VALUES
-        ('Raidplaner', 'raidplaner', 'The raid planner is a versatile plugin for organizing and managing guild raids.', '1.0.3.3', 'Fjolnd', 'https://www.nexpell.de', 'raidplaner', NOW())
-    ON DUPLICATE KEY UPDATE
-        name = VALUES(name),
-        description = VALUES(description),
-        version = VALUES(version),
-        author = VALUES(author),
-        url = VALUES(url),
-        folder = VALUES(folder),
-        installed_date = NOW()
-");
-
-safe_query("
-    INSERT IGNORE INTO settings_widgets (widget_key, title, plugin, modulname)
-    VALUES
-        ('widget_raidplaner_content', 'Raidplaner Widget Content', 'raidplaner', 'raidplaner'),
-        ('widget_raidplaner_sidebar', 'Raidplaner Widget Sidebar', 'raidplaner', 'raidplaner')
-");
-
-$linkID = 0;
-$linkRes = safe_query("
-    SELECT linkID FROM navigation_dashboard_links
-    WHERE modulname = 'raidplaner' AND url = 'admincenter.php?site=admin_raidplaner'
-    ORDER BY linkID ASC LIMIT 1
-");
-if ($linkRes && ($linkRow = mysqli_fetch_assoc($linkRes))) {
-    $linkID = (int) ($linkRow['linkID'] ?? 0);
-} else {
-    safe_query("
-        INSERT IGNORE INTO navigation_dashboard_links
-            (catID, modulname, url, sort)
-        VALUES
-            (8, 'raidplaner', 'admincenter.php?site=admin_raidplaner', 1)
-    ");
-    $linkID = (int) mysqli_insert_id($_database);
-}
-
-if ($linkID > 0) {
-    safe_query("
-        INSERT IGNORE INTO navigation_dashboard_lang
-            (content_key, language, content, modulname, updated_at)
-        VALUES
-            ('nav_link_{$linkID}', 'de', 'Raidplaner', 'raidplaner', NOW()),
-            ('nav_link_{$linkID}', 'en', 'Raid planner', 'raidplaner', NOW()),
-            ('nav_link_{$linkID}', 'it', 'Raid planner', 'raidplaner', NOW())
-        ON DUPLICATE KEY UPDATE
-            content = VALUES(content),
-            modulname = VALUES(modulname),
-            updated_at = VALUES(updated_at)
-    ");
-}
-
-$snavID = 0;
-$snavRes = safe_query("
-    SELECT snavID FROM navigation_website_sub
-    WHERE modulname = 'raidplaner' AND url = 'index.php?site=raidplaner'
-    ORDER BY snavID ASC LIMIT 1
-");
-if ($snavRes && ($snavRow = mysqli_fetch_assoc($snavRes))) {
-    $snavID = (int) ($snavRow['snavID'] ?? 0);
-} else {
-    safe_query("
-        INSERT IGNORE INTO navigation_website_sub
-            (mnavID, modulname, url, sort, indropdown, last_modified)
-        VALUES
-            (3, 'raidplaner', 'index.php?site=raidplaner', 1, 1, NOW())
-    ");
-    $snavID = (int) mysqli_insert_id($_database);
-}
-
-if ($snavID > 0) {
-    safe_query("
-        INSERT IGNORE INTO navigation_website_lang
-            (content_key, language, content, modulname, updated_at)
-        VALUES
-            ('nav_sub_{$snavID}', 'de', 'Raids', 'raidplaner', NOW()),
-            ('nav_sub_{$snavID}', 'en', 'Raids', 'raidplaner', NOW()),
-            ('nav_sub_{$snavID}', 'it', 'Raids', 'raidplaner', NOW())
-        ON DUPLICATE KEY UPDATE
-            content = VALUES(content),
-            modulname = VALUES(modulname),
-            updated_at = VALUES(updated_at)
-    ");
-}
-
-safe_query("INSERT IGNORE INTO user_role_admin_navi_rights (id, roleID, type, modulname)
-VALUES ('', 1, 'link', 'raidplaner')");
-?>
